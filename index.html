@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>نوسینگەی ئەسینا</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body{font-family:sans-serif;background:#f4f4f4}
+.box{background:#fff;padding:20px;border-radius:12px;max-width:600px;margin:20px auto}
+input,select,button{
+  width:100%;padding:10px;margin:6px 0;font-size:15px
+}
+button{border:none;border-radius:6px;cursor:pointer}
+.green{background:#4CAF50;color:#fff}
+.gray{background:#777;color:#fff}
+table{width:100%;border-collapse:collapse;margin-top:12px}
+th,td{border:1px solid #ccc;padding:6px;text-align:center;font-size:14px}
+th{background:#f1f1f1}
+.hidden{display:none}
+.negative{color:#d32f2f;font-weight:bold}
+.search{margin-bottom:10px}
+</style>
+</head>
+
+<body>
+
+<!-- REGISTER -->
+<div class="box" id="registerBox">
+<h2>یوسەری نوێ</h2>
+<input id="rUser" placeholder="ناوی یوسەر">
+<input id="rPass" type="password" placeholder="پاسۆرد">
+<button class="green" onclick="register()">تۆمارکردن</button>
+<button class="gray" onclick="showLogin()">چوونەژوورەوە</button>
+</div>
+
+<!-- LOGIN -->
+<div class="box hidden" id="loginBox">
+<h2>چوونەژوورەوە</h2>
+<input id="lUser" placeholder="ناوی یوسەر">
+<input id="lPass" type="password" placeholder="پاسۆرد">
+<button class="green" onclick="login()">چوونەژوورەوە</button>
+<button class="gray" onclick="showRegister()">یوسەری نوێ</button>
+</div>
+
+<!-- SYSTEM -->
+<div class="box hidden" id="app">
+<h2>سیستەمی حیساب</h2>
+
+<input id="newName" placeholder="ناوی کڕیار">
+<button onclick="addCustomer()">زیادکردن</button>
+
+<select id="customerSelect"></select>
+
+<input id="amount" inputmode="numeric" placeholder="بڕی پارە">
+
+<select id="currency">
+<option value="USD">دۆلار</option>
+<option value="IQD">دینار</option>
+</select>
+
+<select id="type">
+<option value="in">وەرگرتن</option>
+<option value="out">دان</option>
+</select>
+
+<input id="date" type="date">
+
+<button class="green" onclick="addTransaction()">تۆمار</button>
+<button class="gray" onclick="logout()">دەرچوون</button>
+
+<hr>
+
+<input id="search" class="search" placeholder="گەران بە ناو..." oninput="render()">
+
+<table>
+<thead>
+<tr>
+<th>ناو</th>
+<th>کۆی حیساب</th>
+<th>دراو</th>
+<th>جۆر</th>
+<th>بەروار</th>
+</tr>
+</thead>
+<tbody id="list"></tbody>
+</table>
+</div>
+
+<script>
+let users = JSON.parse(localStorage.getItem("users")||"{}");
+let currentUser = localStorage.getItem("currentUser");
+let data = [];
+
+if(currentUser) loadUser();
+
+function saveUsers(){
+  localStorage.setItem("users", JSON.stringify(users));
+}
+
+function today(){
+  return new Date().toISOString().slice(0,10);
+}
+
+function register(){
+  let u=rUser.value.trim(), p=rPass.value.trim();
+  if(!u||!p) return alert("هەموو خانەکان پڕ بکە");
+  if(users[u]) return alert("ئەم یوسەرە پێشتر هەیە");
+  users[u]={password:p,data:[]};
+  saveUsers();
+  alert("یوسەر درووست کرا");
+  showLogin();
+}
+
+function login(){
+  let u=lUser.value.trim(), p=lPass.value.trim();
+  if(!users[u]||users[u].password!==p)
+    return alert("یوسەر یان پاسۆرد هەڵەیە");
+  localStorage.setItem("currentUser",u);
+  loadUser();
+}
+
+function loadUser(){
+  currentUser=localStorage.getItem("currentUser");
+  data=users[currentUser].data||[];
+  registerBox.classList.add("hidden");
+  loginBox.classList.add("hidden");
+  app.classList.remove("hidden");
+  date.value=today();
+  render();
+  fillCustomers();
+}
+
+function logout(){
+  localStorage.removeItem("currentUser");
+  location.reload();
+}
+
+function showLogin(){
+  registerBox.classList.add("hidden");
+  loginBox.classList.remove("hidden");
+}
+
+function showRegister(){
+  loginBox.classList.add("hidden");
+  registerBox.classList.remove("hidden");
+}
+
+function addCustomer(){
+  if(!newName.value.trim()) return;
+  data.push({name:newName.value,transactions:[]});
+  newName.value="";
+  saveData();
+}
+
+function fillCustomers(){
+  customerSelect.innerHTML="";
+  data.forEach((c,i)=>{
+    let o=document.createElement("option");
+    o.value=i; o.textContent=c.name;
+    customerSelect.appendChild(o);
+  });
+}
+
+function addTransaction(){
+  let i=customerSelect.value;
+  if(i===undefined) return;
+
+  let amt=Number(amount.value);
+  if(isNaN(amt)||amt<=0) return alert("بڕی پارە هەڵەیە");
+
+  let d=date.value||today();
+
+  data[i].transactions.push({
+    amount:amt,
+    currency:currency.value,
+    type:type.value,
+    date:d
+  });
+
+  amount.value="";
+  saveData();
+}
+
+function saveData(){
+  users[currentUser].data=data;
+  saveUsers();
+  render();
+  fillCustomers();
+}
+
+function render(){
+  let keyword = search.value.toLowerCase();
+  list.innerHTML="";
+
+  data.forEach(c=>{
+    if(!c.name.toLowerCase().includes(keyword)) return;
+
+    let total=0;
+    c.transactions.forEach(t=>{
+      total += (t.type==="in"? t.amount : -t.amount);
+    });
+
+    let cls = total<0 ? "negative" : "";
+
+    c.transactions.forEach(t=>{
+      list.innerHTML+=`
+      <tr class="${cls}">
+        <td>${c.name}</td>
+        <td>${total}</td>
+        <td>${t.currency}</td>
+        <td>${t.type==="in"?"وەرگرتن":"دان"}</td>
+        <td>${t.date}</td>
+      </tr>`;
+    });
+  });
+}
+</script>
+
+</body>
+</html>
